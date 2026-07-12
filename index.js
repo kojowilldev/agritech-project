@@ -13,6 +13,7 @@ app.post('/ussd', (req, res)   => {
     const text  = req.query.text || req.body.text ||'';
 
     let response = '';
+    let cropName = '';
 
     //Split the incoming textstring by the asterisk to see the path array
     // e.g.,"1*3*50" becomes ["1", "3", "50"]
@@ -36,11 +37,11 @@ app.post('/ussd', (req, res)   => {
         if (textArray[1] === '4') cropName = 'Cashew';
         if (textArray[1] === '5') cropName = 'Cocoa';
 
-        response = `CON Enter tatal bags of ${cropName} harvested:`;
+        response = `CON Enter total bags of ${cropName} harvested:`;
     }
     else if (textArray.length === 3 && textArray[0] === '1'){
         // 1. Map and Validate the crop selection
-        let cropName = '';
+        cropName = '';
         const cropOption = textArray[1];
 
         if (cropOption === '1') cropName = 'Yam'
@@ -55,7 +56,7 @@ app.post('/ussd', (req, res)   => {
         }
 
         //2. Validate the quantity input
-        const bagsInput = textArray[2].trim();
+        bagsInput = textArray[2].trim();
         const bags = parseInt(bagsInput, 10);
 
         // Check if the input is not a number, or if it is less than or equal to zero
@@ -72,35 +73,31 @@ app.post('/ussd', (req, res)   => {
 const logFile = 'harvest_logs.csv';
 
 //Check if the file already exists on your laptop
-fs.access(logFile, fs.constants.F_OK, (err) =>{
-    if (err) {
-        //File does not exist yet! Lets create it with Headers first
+try {
+    if(!fs.existsSync(logFile)){
+        //File does not exist yet! Create it with Headers first
         const headers = 'Date,Crop,Bags\n';
-        fs.writeFile(logFile, headers + logLine, (writeErr) =>{
-            if (writeErr) console.error('Error writing new file:', writeErr.message);
-            else console.log(`Created new file with headers and logged: ${bags} bags of ${cropName}`);
-        })
-    }else{
-        //File already exists, append the data row normally
-        fs.appendFile(logFile, logLine, (appendErr) =>{
-            if (appendErr) console.error('Error appending data:', appendErr.message);
-            else console.log(`Logged Successfully to existing file: ${bags} bags of ${cropName}`);
-        });
+        fs.writeFileSync(logFile, headers + logLine);
+        console.log(`Created new file with headers and logged: ${bags} bags of ${cropName}`);
+    } else {
+        // File already exists, append normally
+        fs.writeFileSync(logFile, logLine);
+        console.log(`Logged Successfully to existing file: ${bags} bags of ${cropName}`);
     }
-});
-//------------------------------------------------------------------------------------------------------
-    response =`END Success! Logged ${bags} bags of ${cropName}. Thank you.`;
+    response = `END Success! Logged ${bags} bags of ${cropName}. Thank you.`;
+} catch (fileErr) {
+    console.error('File logging system error:', fileErr.message);
+    response = `END System Error: Could not save your harvest log safely. Please try again.`;
+}
     }
     else{
         response = `END Invalid selection. Please try again.`;
     }
-
-    //3. Send the plain text back to the phone screen
-    res.set('Content-Type', 'text/plain')
+    res.set('Content-Type', 'text/plain');
     res.send(response);
-
 });
-// Start your local server on port 3000
+
+//Start your local server on port 3000
 app.listen(3000, () => {
-    console.log('Success! Your AgriTech backend is running on port 3000');
-}) 
+    console.log('Success! Your AgriTech Backend is running on port 3000');
+});
