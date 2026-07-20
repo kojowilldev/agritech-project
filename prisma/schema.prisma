@@ -1,0 +1,34 @@
+datasource db {
+    provider = "postgresql"
+}
+
+generator client {
+    provider = "prisma-client-js" 
+}
+
+//1. The farmer Profile 
+model Farmer {
+    id           String           @id @default(uuid())
+    phoneNumber  String           @unique
+    fullName     String?
+    location     String?
+    createdAt    DateTime         @default(now())
+    cropRecords  CropRecord[]     
+}
+
+model CropRecord {
+    id            String    @id @default(uuid())
+    cropName      String
+    quantity      Float
+    unit          String    @default("kg")
+    loggedAt      DateTime  @default(now())
+    farmerId      String
+    farmer        Farmer    @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+}
+model UssdSession {
+    id             String     @id 
+    phoneNumber    String
+    menuState      String     @default("START") 
+    tempData       Json?      
+    updatedAt      DateTime   @updatedAt
+}
