@@ -1,14 +1,20 @@
 const express = require('express');
 const app = express();
 const fs = require('fs');
+const userRouter = require('./src/routes/userRouter');
+const { PrismaClient } = require('@prisma/client');
+const { PrismaPg } = require('@prisma/adapter-pg');
+
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL});
+const prisma = new PrismaClient({adapter});
 
 //Tell the server to understand data coming from mobile phones
 app.use(express.json());
 app.use(express.urlencoded({ extended: false}));
-
+app.use('/api/users', userRouter);
 
 // Create our main ussd endpoint
-app.post('/ussd', (req, res)   => {
+app.post('/ussd', async (req, res)   => {
     //1. Get the text variablesent by the mobile network
     const text  = req.query.text || req.body.text ||'';
 
@@ -74,21 +80,22 @@ const logFile = 'harvest_logs.csv';
 
 //Check if the file already exists on your laptop
 try {
-    if(!fs.existsSync(logFile)){
-        //File does not exist yet! Create it with Headers first
-        const headers = 'Date,Crop,Bags\n';
-        fs.writeFileSync(logFile, headers + logLine);
-        console.log(`Created new file with headers and logged: ${bags} bags of ${cropName}`);
-    } else {
-        // File already exists, append normally
-        fs.writeFileSync(logFile, logLine);
-        console.log(`Logged Successfully to existing file: ${bags} bags of ${cropName}`);
-    }
-    response = `END Success! Logged ${bags} bags of ${cropName}. Thank you.`;
-} catch (fileErr) {
-    console.error('File logging system error:', fileErr.message);
+    //Save harvet log directly to PostgreSQL via Prisma
+    await prisma.harvest.create({
+        data: {
+            cropName: cropName,
+            quantity: bags,
+            // optionally: farmerId or phoneNumber link here
+        }
+    });
+
+    console.log(`Logged Successfully to PostgreSQL: ${bags} bags of ${cropName}`);
+
+    response = `END Success! Logged ${bags} bags of ${cropName}. Thank you`
+} catch (dbErr) {
+    console.error('Database logging error:', dbErr.message);
     response = `END System Error: Could not save your harvest log safely. Please try again.`;
-}
+} 
     }
     else{
         response = `END Invalid selection. Please try again.`;
