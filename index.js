@@ -81,23 +81,41 @@ const logFile = 'harvest_logs.csv';
 
 //Check if the file already exists on your laptop
 try {
-    //Save harvet log directly to PostgreSQL via Prisma
-    await prisma.harvest.create({
+    // 1. Get the phone number from the request
+    const phoneNumber = req.body.phoneNumber;
+
+    // Stop if no phone number was sent
+    if (!phoneNumber) {
+        return res.send('END Error: Phone number is missing.');
+    }
+
+    // 2. Find the farmer with that number
+    const farmer = await prisma.farmer.findUnique({
+        where: { phoneNumber: phoneNumber },
+    });
+
+    // 3. Stop if they aren't registered
+    if (!farmer) {
+        return res.send('END You are not registered. Please register first.');
+    }
+
+    // 4. Save the harvest for this farmer
+    await prisma.cropRecord.create({
         data: {
             cropName: cropName,
             quantity: bags,
-            // optionally: farmerId or phoneNumber link here
-        }
+            unit: 'bags',
+            farmerId: farmer.id,
+        },
     });
 
     console.log(`Logged Successfully to PostgreSQL: ${bags} bags of ${cropName}`);
-
-    response = `END Success! Logged ${bags} bags of ${cropName}. Thank you`
+    response = `END Success! Logged ${bags} bags of ${cropName}. Thank you`;
 } catch (dbErr) {
     console.error('Database logging error:', dbErr.message);
     response = `END System Error: Could not save your harvest log safely. Please try again.`;
-} 
-    }
+}
+ }
     else{
         response = `END Invalid selection. Please try again.`;
     }
